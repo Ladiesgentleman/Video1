@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>አልሹን አፎም - Final Connection</title>
+    <script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js"></script>
+    <style>
+        :root { --primary: #238636; --bg: #0d1117; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: white; margin: 0; text-align: center; }
+        #video-grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); gap: 10px; padding: 15px; height: 80vh; background: #000; }
+        .video-box { position: relative; background: #161b22; border-radius: 8px; overflow: hidden; border: 1px solid #30363d; }
+        video { width: 100%; height: 100%; object-fit: cover; }
+        .controls { padding: 20px; background: #161b22; border-bottom: 2px solid var(--primary); }
+        .name-tag { position: absolute; bottom: 5px; left: 5px; background: rgba(0,0,0,0.7); padding: 2px 8px; font-size: 11px; color: var(--primary); }
+        input { padding: 10px; border-radius: 5px; border: 1px solid #30363d; background: #0d1117; color: white; width: 200px; }
+        button { padding: 10px 20px; background: var(--primary); color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div class="controls">
+        <h1>አልሹን አፎም - መገናኛ</h1>
+        <input type="text" id="room-id" value="afom-room-1">
+        <button id="join-btn">ሁሉንም አገናኝ</button>
+        <p id="status" style="color: #8b949e;">ካሜራዎን ይፍቀዱ እና 'አገናኝ' የሚለውን ይጫኑ</p>
+    </div>
+
+    <div id="video-grid">
+        <div class="video-box" id="local-box">
+            <video id="my-video" autoplay playsinline muted></video>
+            <div class="name-tag">እርስዎ</div>
+        </div>
+    </div>
+
+    <script>
+        const videoGrid = document.getElementById('video-grid');
+        const myVideo = document.getElementById('my-video');
+        const status = document.getElementById('status');
+        const joinBtn = document.getElementById('join-btn');
+        const roomInput = document.getElementById('room-id');
+
+        let myStream;
+        let peer;
+        let peers = {};
+
+        // 1. ካሜራ መክፈት
+        async function init() {
+            try {
+                myStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+                myVideo.srcObject = myStream;
+            } catch (e) {
+                status.innerText = "ስህተት፡ ካሜራ አልተገኘም!";
+            }
+        }
+
+        joinBtn.onclick = () => {
+            const roomName = roomInput.value;
+            // እያንዳንዱ ሰው የተለየ ID እንዲኖረው ስሙን እንቀይረዋለን
+            const myUniqueId = roomName + "-" + Math.floor(Math.random() * 1000);
+            
+            peer = new Peer(myUniqueId);
+
+            peer.on('open', (id) => {
+                status.innerText = "ተገናኝተዋል! የእርስዎ ID: " + id;
+                status.style.color = "#238636";
+                
+                // እዚህ ጋር ነው ትልቁ ስራ፡ በክፍሉ ውስጥ ያሉ ሌሎችን ለመፈለግ መሞከር
+                // ማሳሰቢያ፡ PeerJS ላይ ሰርቨር ከሌለ ሌሎችን ለማወቅ አስቸጋሪ ስለሆነ
+                // ለጓደኛህ ያንተን ID ነግረኸው እሱ እንዲደውልልህ ማድረግ ይሻላል።
+            });
+
+            peer.on('call', (call) => {
+                call.answer(myStream);
+                const video = document.createElement('video');
+                call.on('stream', (remoteStream) => {
+                    addVideo(video, remoteStream, call.peer);
+                });
+            });
+        };
+
+        function addVideo(video, stream, userId) {
+            if (peers[userId]) return;
+            const box = document.createElement('div');
+            box.className = 'video-box';
+            box.id = userId;
+            video.srcObject = stream;
+            video.autoplay = true;
+            video.playsInline = true;
+            const label = document.createElement('div');
+            label.className = 'name-tag';
+            label.innerText = userId;
+            box.append(video);
+            box.append(label);
+            videoGrid.append(box);
+            peers[userId] = stream;
+        }
+
+        init();
+    </script>
+</body>
+</html>
